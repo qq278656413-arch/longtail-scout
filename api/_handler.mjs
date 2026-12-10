@@ -585,20 +585,33 @@ async function ask(question) {
 }
 
 // src/solana.ts
-var RPC = process.env.SOLANA_RPC_URL ?? "https://api.mainnet-beta.solana.com";
+var RPC_ENDPOINTS = [
+  process.env.SOLANA_RPC_URL,
+  "https://solana-rpc.publicnode.com",
+  "https://api.mainnet-beta.solana.com"
+].filter((x) => Boolean(x));
 var TOKEN_PROGRAM = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
 var TOKEN_2022 = "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb";
 var WSOL = "So11111111111111111111111111111111111111112";
 async function rpc(method, params) {
-  const res = await fetch(RPC, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params })
-  });
-  if (!res.ok) throw new Error(`Solana RPC HTTP ${res.status}`);
-  const j = await res.json();
-  if (j.error) throw new Error(`Solana RPC: ${j.error.message ?? "error"}`);
-  return j.result;
+  let lastErr = null;
+  for (const endpoint of RPC_ENDPOINTS) {
+    try {
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+        signal: AbortSignal.timeout(15e3)
+      });
+      if (!res.ok) throw new Error(`Solana RPC HTTP ${res.status}`);
+      const j = await res.json();
+      if (j.error) throw new Error(`Solana RPC: ${j.error.message ?? "error"}`);
+      return j.result;
+    } catch (e) {
+      lastErr = e;
+    }
+  }
+  throw lastErr ?? new Error("Solana RPC unavailable");
 }
 async function walletHoldings(owner) {
   const notes = [];

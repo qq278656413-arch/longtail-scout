@@ -90,7 +90,7 @@ Data flow: question → intent router → parallel CoinGecko fetches (cached) �
 
 ## Demo
 
-- Live demo: _[added at submission]_
+- Live demo: https://longtail-scout.qq278656413.workers.dev
 - Demo video: https://youtu.be/AogX6LI3fPo
 - Deployment notes: `DEPLOY.md` (Render free tier, `render.yaml` included)
 

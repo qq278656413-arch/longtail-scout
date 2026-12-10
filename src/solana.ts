@@ -3,21 +3,35 @@
 import { cg, hasApiKey } from './coingecko.ts';
 import { fmt, fmtPrice, pct } from './scoring.ts';
 
-const RPC = process.env.SOLANA_RPC_URL ?? 'https://api.mainnet-beta.solana.com';
+// Public RPC endpoints tried in order (some block datacenter egress IPs).
+const RPC_ENDPOINTS = [
+  process.env.SOLANA_RPC_URL,
+  'https://solana-rpc.publicnode.com',
+  'https://api.mainnet-beta.solana.com',
+].filter((x): x is string => Boolean(x));
 const TOKEN_PROGRAM = 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA';
 const TOKEN_2022 = 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb';
 const WSOL = 'So11111111111111111111111111111111111111112';
 
 async function rpc(method: string, params: unknown[]): Promise<unknown> {
-  const res = await fetch(RPC, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
-  });
-  if (!res.ok) throw new Error(`Solana RPC HTTP ${res.status}`);
-  const j = (await res.json()) as { result?: unknown; error?: { message?: string } };
-  if (j.error) throw new Error(`Solana RPC: ${j.error.message ?? 'error'}`);
-  return j.result;
+  let lastErr: Error | null = null;
+  for (const endpoint of RPC_ENDPOINTS) {
+    try {
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (!res.ok) throw new Error(`Solana RPC HTTP ${res.status}`);
+      const j = (await res.json()) as { result?: unknown; error?: { message?: string } };
+      if (j.error) throw new Error(`Solana RPC: ${j.error.message ?? 'error'}`);
+      return j.result;
+    } catch (e) {
+      lastErr = e as Error;
+    }
+  }
+  throw lastErr ?? new Error('Solana RPC unavailable');
 }
 
 export interface Holding { mint: string; amount: number; priceUsd: number | null; valueUsd: number | null; change24h: number | null }
