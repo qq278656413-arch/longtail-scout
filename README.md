@@ -92,7 +92,6 @@ Data flow: question → intent router → parallel CoinGecko fetches (cached) �
 
 - Live demo: _[added at submission]_
 - Demo video: https://youtu.be/AogX6LI3fPo
-- Video (≤3 min): _[added at submission]_ — script in `DEMO_SCRIPT.md`
 - Deployment notes: `DEPLOY.md` (Render free tier, `render.yaml` included)
 
 ## Attribution & safety
