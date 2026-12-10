@@ -3,8 +3,8 @@
 Copy-paste ready for the Superteam Earn listing form. Replace the bracketed placeholders before submitting.
 
 **Links (fill in before submitting):**
-- GitHub repo: [GITHUB_URL]
-- Demo video (≤3 min): [VIDEO_URL]
+- GitHub repo: https://github.com/qq278656413-arch/longtail-scout
+- Demo video (≤3 min): https://youtu.be/AogX6LI3fPo
 - Live demo: [DEMO_URL]
 - X / social handles: [X_HANDLES]
 
