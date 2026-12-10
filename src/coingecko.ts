@@ -1,9 +1,10 @@
 // CoinGecko data client: caching, backoff, provenance, offline snapshot fallback.
 // Every response carries { data, source, fetchedAt, stale } so the agent can
 // cite exactly where each number came from.
-import { readFileSync, existsSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import snapshotData from '../data/snapshot.json' with { type: 'json' };
 
 export interface Sourced<T> {
   data: T;
@@ -12,31 +13,36 @@ export interface Sourced<T> {
   stale: boolean; // true when served from cache/snapshot after a live failure
 }
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+let root = '.';
+try { root = join(dirname(fileURLToPath(import.meta.url)), '..'); } catch { /* Workers bundle: no file URL; .env loading is skipped */ }
 // Local runs: load .env (Node >= 20.12 built-in, no dependency) so a copied
 // .env actually takes effect. On hosted platforms (Render) there is no .env
 // file and dashboard env vars are used as-is.
 try {
   const envPath = join(root, '.env');
-  if (existsSync(envPath)) process.loadEnvFile(envPath);
+  if (typeof process.loadEnvFile === 'function' && existsSync(envPath)) process.loadEnvFile(envPath);
 } catch { /* fall back to process env / public endpoints */ }
-const API_KEY = process.env.COINGECKO_API_KEY ?? '';
-const DEMO_KEY = process.env.COINGECKO_DEMO_KEY ?? '';
-const OFFLINE = process.env.OFFLINE === '1';
+let API_KEY = process.env.COINGECKO_API_KEY ?? '';
+let DEMO_KEY = process.env.COINGECKO_DEMO_KEY ?? '';
+let OFFLINE = process.env.OFFLINE === '1';
 
-const CG_BASE = API_KEY ? 'https://pro-api.coingecko.com/api/v3' : 'https://api.coingecko.com/api/v3';
+// Hosted runtimes that pass secrets per-request (Cloudflare Workers) configure
+// the client explicitly instead of relying on process.env.
+export function configureCoinGecko(opts: { apiKey?: string; demoKey?: string; offline?: boolean }) {
+  if (opts.apiKey !== undefined) API_KEY = opts.apiKey;
+  if (opts.demoKey !== undefined) DEMO_KEY = opts.demoKey;
+  if (opts.offline !== undefined) OFFLINE = opts.offline;
+}
+export function hasApiKey(): boolean { return API_KEY.length > 0; }
+
+function cgBase(): string { return API_KEY ? 'https://pro-api.coingecko.com/api/v3' : 'https://api.coingecko.com/api/v3'; }
 const GT_BASE = 'https://api.geckoterminal.com/api/v2'; // CoinGecko's onchain (GeckoTerminal) API
 
 const cache = new Map<string, { at: number; value: Sourced<unknown> }>();
 const TTL_MS = 60_000;
 
-let snapshot: Record<string, unknown> | null = null;
 function loadSnapshot(): Record<string, unknown> {
-  if (!snapshot) {
-    const p = join(root, 'data', 'snapshot.json');
-    snapshot = existsSync(p) ? JSON.parse(readFileSync(p, 'utf8')) : {};
-  }
-  return snapshot as Record<string, unknown>;
+  return snapshotData as Record<string, unknown>;
 }
 
 function headers(): Record<string, string> {
@@ -93,33 +99,47 @@ function fromSnapshot(label: string, snapshotKey?: string): Sourced<unknown> {
 // ---- Typed-ish endpoint wrappers -------------------------------------------------
 
 export const cg = {
-  trending: () => fetchJson(`${CG_BASE}/search/trending`, 'CoinGecko /search/trending', 'trending'),
+  trending: () => fetchJson(`${cgBase()}/search/trending`, 'CoinGecko /search/trending', 'trending'),
   markets: (perPage = 100) =>
     fetchJson(
-      `${CG_BASE}/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=${perPage}&page=1&price_change_percentage=1h,24h,7d`,
+      `${cgBase()}/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=${perPage}&page=1&price_change_percentage=1h,24h,7d`,
       'CoinGecko /coins/markets',
       'markets',
     ),
-  categories: () => fetchJson(`${CG_BASE}/coins/categories`, 'CoinGecko /coins/categories', 'categories'),
-  search: (q: string) => fetchJson(`${CG_BASE}/search?query=${encodeURIComponent(q)}`, `CoinGecko /search?query=${q}`),
+  categories: () => fetchJson(`${cgBase()}/coins/categories`, 'CoinGecko /coins/categories', 'categories'),
+  search: async (q: string) => {
+    try {
+      return await fetchJson(`${cgBase()}/search?query=${encodeURIComponent(q)}`, `CoinGecko /search?query=${q}`);
+    } catch {
+      // Resilience: resolve tickers/names from the offline snapshot's market
+      // board so due diligence still works during API outages/rate limits.
+      const rows = (loadSnapshot()['markets'] as { id: string; symbol: string; name: string; market_cap_rank?: number }[] | undefined) ?? [];
+      const needle = q.trim().toLowerCase();
+      const coins = rows
+        .filter((r) => r.symbol?.toLowerCase() === needle || r.name?.toLowerCase().includes(needle) || r.id === needle)
+        .map((r) => ({ id: r.id, symbol: r.symbol, name: r.name, market_cap_rank: r.market_cap_rank ?? null }));
+      if (!coins.length) throw new Error(`CoinGecko search unavailable and "${q}" is not in the offline snapshot`);
+      return { data: { coins }, source: 'offline snapshot (CoinGecko /search fallback)', fetchedAt: new Date().toISOString(), stale: true };
+    }
+  },
   coin: (id: string) =>
     fetchJson(
-      `${CG_BASE}/coins/${encodeURIComponent(id)}?localization=false&tickers=false&community_data=false&developer_data=false`,
+      `${cgBase()}/coins/${encodeURIComponent(id)}?localization=false&tickers=false&community_data=false&developer_data=false`,
       `CoinGecko /coins/${id}`,
     ),
   marketChart: (id: string, days = 30) =>
     fetchJson(
-      `${CG_BASE}/coins/${encodeURIComponent(id)}/market_chart?vs_currency=usd&days=${days}`,
+      `${cgBase()}/coins/${encodeURIComponent(id)}/market_chart?vs_currency=usd&days=${days}`,
       `CoinGecko /coins/${id}/market_chart`,
     ),
   simplePrice: (ids: string[]) =>
     fetchJson(
-      `${CG_BASE}/simple/price?ids=${ids.join(',')}&vs_currencies=usd&include_24hr_change=true&include_market_cap=true`,
+      `${cgBase()}/simple/price?ids=${ids.join(',')}&vs_currencies=usd&include_24hr_change=true&include_market_cap=true`,
       'CoinGecko /simple/price',
     ),
   solanaTokenPrices: (addresses: string[]) =>
     fetchJson(
-      `${CG_BASE}/simple/token_price/solana?contract_addresses=${addresses.join(',')}&vs_currencies=usd&include_24hr_change=true&include_market_cap=true`,
+      `${cgBase()}/simple/token_price/solana?contract_addresses=${addresses.join(',')}&vs_currencies=usd&include_24hr_change=true&include_market_cap=true`,
       'CoinGecko /simple/token_price/solana',
     ),
   // Onchain (Solana) via CoinGecko's GeckoTerminal API

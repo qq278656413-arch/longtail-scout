@@ -1,6 +1,6 @@
 // Solana read-only integration: public JSON-RPC for wallet holdings.
 // No signing, no transactions — the agent never moves funds.
-import { cg } from './coingecko.ts';
+import { cg, hasApiKey } from './coingecko.ts';
 import { fmt, fmtPrice, pct } from './scoring.ts';
 
 const RPC = process.env.SOLANA_RPC_URL ?? 'https://api.mainnet-beta.solana.com';
@@ -45,7 +45,7 @@ export async function walletHoldings(owner: string): Promise<{ sol: number; hold
   const priceMap = new Map<string, { usd: number; chg: number | null }>();
   // CoinGecko's public tier allows 1 contract address per token_price call;
   // keyed (Analyst/Pro) plans allow batches. Chunk accordingly.
-  const chunkSize = process.env.COINGECKO_API_KEY ? 50 : 1;
+  const chunkSize = hasApiKey() ? 50 : 1;
   for (let i = 0; i < addresses.length; i += chunkSize) {
     const chunk = addresses.slice(i, i + chunkSize);
     if (i > 0 && chunkSize === 1) await new Promise((r) => setTimeout(r, 400));
