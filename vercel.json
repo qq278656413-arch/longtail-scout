@@ -1,0 +1,1 @@
+{"$schema":"https://openapi.vercel.sh/vercel.json","functions":{"api/**/*.js":{"includeFiles":"data/**","maxDuration":60}},"rewrites":[{"destination":"/api/health","source":"/health"},{"destination":"/api/actions-json","source":"/actions.json"}]}

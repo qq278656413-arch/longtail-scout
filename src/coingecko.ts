@@ -13,6 +13,13 @@ export interface Sourced<T> {
 }
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+// Local runs: load .env (Node >= 20.12 built-in, no dependency) so a copied
+// .env actually takes effect. On hosted platforms (Render) there is no .env
+// file and dashboard env vars are used as-is.
+try {
+  const envPath = join(root, '.env');
+  if (existsSync(envPath)) process.loadEnvFile(envPath);
+} catch { /* fall back to process env / public endpoints */ }
 const API_KEY = process.env.COINGECKO_API_KEY ?? '';
 const DEMO_KEY = process.env.COINGECKO_DEMO_KEY ?? '';
 const OFFLINE = process.env.OFFLINE === '1';
@@ -48,7 +55,7 @@ async function fetchJson(url: string, label: string, snapshotKey?: string): Prom
   let lastErr: Error | null = null;
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
-      const res = await fetch(url, { headers: headers() });
+      const res = await fetch(url, { headers: headers(), signal: AbortSignal.timeout(15_000) });
       if (res.status === 429) {
         await sleep(1200 * (attempt + 1));
         continue;
