@@ -3,3 +3,8 @@
 node_modules/
 *.log
 .DS_Store
+
+# Demo video production (uploaded separately, not part of the repo)
+demo.mp4
+demo-poster.png
+demo-work/

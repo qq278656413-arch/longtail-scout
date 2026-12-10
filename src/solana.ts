@@ -43,8 +43,12 @@ export async function walletHoldings(owner: string): Promise<{ sol: number; hold
   }
   const addresses = [...mints.keys()];
   const priceMap = new Map<string, { usd: number; chg: number | null }>();
-  for (let i = 0; i < addresses.length; i += 50) {
-    const chunk = addresses.slice(i, i + 50);
+  // CoinGecko's public tier allows 1 contract address per token_price call;
+  // keyed (Analyst/Pro) plans allow batches. Chunk accordingly.
+  const chunkSize = process.env.COINGECKO_API_KEY ? 50 : 1;
+  for (let i = 0; i < addresses.length; i += chunkSize) {
+    const chunk = addresses.slice(i, i + chunkSize);
+    if (i > 0 && chunkSize === 1) await new Promise((r) => setTimeout(r, 400));
     try {
       const p = await cg.solanaTokenPrices(chunk);
       const data = p.data as Record<string, Record<string, unknown>>;
