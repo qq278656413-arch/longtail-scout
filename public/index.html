@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>LongTail Scout — Solana research agent, grounded in CoinGecko data</title>
+<meta name="description" content="Ask questions about long-tail crypto. Every answer cites the CoinGecko endpoint and fetch time behind it." />
+<link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="mark">◈</span> LongTail <strong>Scout</strong></div>
+  <div class="tagline">Solana long-tail research agent · every number traceable to CoinGecko</div>
+  <button id="connectBtn" class="btn ghost">Connect Solana wallet (read-only)</button>
+</header>
+
+<main>
+  <section class="hero">
+    <h1>Ask the long tail anything.</h1>
+    <p class="sub">Due diligence, “why did it move?”, fresh-pool scouting and swap price checks — answered only from live CoinGecko market + Solana onchain data, with sources on every figure.</p>
+    <form id="askForm" class="askbar">
+      <input id="askInput" type="text" placeholder="Try: why did BONK move? · due diligence JUP · new pools · compare SOL vs JUP" autocomplete="off" />
+      <button class="btn primary" type="submit">Ask</button>
+    </form>
+    <div class="chips">
+      <button data-q="why did bonk move?">Why did BONK move?</button>
+      <button data-q="due diligence jupiter">Due diligence: JUP</button>
+      <button data-q="new pools">Scout new Solana pools</button>
+      <button data-q="top gainers">Top movers</button>
+      <button data-q="category momentum">Category momentum</button>
+      <button data-q="trending">Trending now</button>
+    </div>
+  </section>
+
+  <section id="answer" class="answer hidden" aria-live="polite"></section>
+
+  <section class="grid">
+    <div class="card">
+      <div class="card-head"><h2>Market board</h2><span id="marketMeta" class="meta"></span></div>
+      <div class="tablewrap"><table id="marketTable"><thead><tr><th>#</th><th>Coin</th><th>Price</th><th>1h</th><th>24h</th><th>7d</th><th>Mcap</th><th></th></tr></thead><tbody></tbody></table></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>Price check guard</h2></div>
+      <p class="hint">Before you sign a swap, compare the quote you were shown with CoinGecko's market price. A wide gap means thin liquidity or a bad route.</p>
+      <form id="checkForm" class="stack">
+        <input id="checkTarget" placeholder="Ticker or Solana address (e.g. BONK)" />
+        <input id="checkQuote" type="number" step="any" min="0" placeholder="Quoted price per token (USD)" />
+        <button class="btn primary" type="submit">Check quote</button>
+      </form>
+      <div id="checkResult"></div>
+      <div class="card-head" style="margin-top:18px"><h2>Watchlist alerts</h2></div>
+      <p class="hint">Star coins on the board. Alerts fire here when a watched coin moves ≥5% in 1h (checked every 60s while this tab is open).</p>
+      <div id="watchlist"></div>
+      <div id="alerts"></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>How grounding works</h2></div>
+    <div class="cols">
+      <div><h3>Traceable by construction</h3><p>Each answer lists the CoinGecko endpoints and fetch timestamps behind its figures. If live data fails, the agent falls back to a dated snapshot and labels it <em>stale</em> — it never invents a number.</p></div>
+      <div><h3>Explainable risk</h3><p>The 0–100 risk score is six named components — liquidity, turnover, volatility, ATH drawdown, pool age, buy/sell flow — printed with their inputs. No black box.</p></div>
+      <div><h3>Solana-native, read-only</h3><p>Pool scouting and token checks run on Solana onchain data; wallet connect is read-only (holdings priced via CoinGecko). The agent never signs or moves funds.</p></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <span>Data by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko</a> · Onchain pool data via CoinGecko (GeckoTerminal) · Solana RPC read-only</span>
+  <span>Not financial advice. Verify before you trade.</span>
+</footer>
+
+<script src="/app.js"></script>
+</body>
+</html>

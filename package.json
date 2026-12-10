@@ -1,0 +1,16 @@
+{
+  "description": "Solana long-tail research agent grounded in CoinGecko data \u2014 due diligence, why-it-moved, pool scouting, swap price checks.",
+  "engines": {
+    "node": ">=22.6"
+  },
+  "license": "MIT",
+  "name": "longtail-scout",
+  "scripts": {
+    "cli": "node src/cli.ts",
+    "snapshot": "node scripts/capture-snapshot.ts",
+    "start": "node src/server.ts",
+    "test": "node --test tests/*.test.ts"
+  },
+  "type": "module",
+  "version": "1.0.0"
+}
